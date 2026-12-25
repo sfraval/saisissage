@@ -1,0 +1,56 @@
+# LA HUNE - Saisissage : les contrôles, puis la mise en ligne.
+# Si un seul contrôle échoue, rien n'est mis en ligne.
+name: Validation et mise en ligne
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validation:
+    name: Validation du calcul
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Bancs d'essai
+        run: node run-node.js
+      - name: Erreurs volontaires
+        run: node cassures.js
+      - name: Fichiers, version et mode sans réseau
+        run: node verifier.js
+
+  mise_en_ligne:
+    name: Mise en ligne
+    needs: validation
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Dossier à publier
+        run: |
+          mkdir site
+          cp index.html style.css engine.js docx.js app.js bench.js banc-bv.js sw.js manifest.webmanifest site/
+          cp -r icons site/
+          touch site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Mise en ligne
+        id: pages
+        uses: actions/deploy-pages@v4
