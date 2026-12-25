@@ -153,6 +153,22 @@
     v("Grand colis, moment ajouté en travers", 77, r.efforts.inertieT.M, 1); v("Grand colis, moment ajouté en long", 378, r.efforts.inertieL.M, 1);
     r = mer([120, 20, 15, 1.4], colis(20, 6, 2.4, 2.5, 1.2), Object.assign({}, base, { niveau: "deck_low" })); v("Vent en travers : 1 kN par m²", 15, r.efforts.ventTrav, 0.001); v("Paquets de mer sur 2 m de haut", 12, r.efforts.merTrav, 0.001);
     r = M.calculerEtape(colis(20, 6, 1, 3, 1.5), { mode: "route", mu: 0.3, muSource: "banc", saisines: quatre }); t("Route, basculement tenu par des saisines directes : non déterminé", r.etat !== "suffisant" && q(r, "basculement", "TB").etat === "non_determine");
+    r = M.calculerEtape(colis(146.52, 4, 3, 2, 0.5), { mode: "fleuve", source: "banc", cAV: 0.3, cAR: 0.3, cT: 0.3, cZ: 1, frottementCompte: true, mu: 0.3, muSource: "banc", saisines: [] });
+    t("Capacité égale à l'effort : suffisant", ["AV", "AR", "BD", "TB"].every(function (D) { return q(r, "glissement", D).etat === "suffisant"; }));
+    // sangle par-dessus un colis decentre : elle tire vers le bas sur les deux aretes, a 0 et 1 m du bord de basculement
+    var dec = M.calculerEtape(colis(5, 4, 1, 2.4, 1.2, { T: undefined }), { mode: "mer_ctu", zone: "C", mu: 0.4, muSource: "banc", saisines: [{ nature: "couvrante", n: 2, capacite: 20, pretension: 5, alpha: 74, statut: "mesure" }] });
+    var dc2 = M.calculerEtape({ m: 5, l: 4, w: 1, h: 2.4, hG: 1.2, bBD: 0.6, bTB: 0.4 }, { mode: "mer_ctu", zone: "C", mu: 0.4, muSource: "banc", saisines: [{ nature: "couvrante", n: 2, capacite: 20, pretension: 5, alpha: 74, statut: "mesure" }] });
+    var sangles = 2 * 5 * Math.sin(74 * Math.PI / 180) * 1 / 1.1;
+    v("Sangle par-dessus, colis centré : moment repris", 5 * 9.81 * 0.5 + sangles, q(dec, "basculement", "BD").capacite, 0.001);
+    v("Sangle par-dessus, centre de gravité décentré : même moment des sangles", 5 * 9.81 * 0.6 + sangles, q(dc2, "basculement", "BD").capacite, 0.001);
+    v("Sangle par-dessus, centre de gravité décentré, l'autre bord", 5 * 9.81 * 0.4 + sangles, q(dc2, "basculement", "TB").capacite, 0.001);
+    var haut = { niveau: "deck_high", position: 0.9, mu: 0.3 }, C2 = colis(20, 6, 1.5, 3, 1.8);
+    r = mer([120, 20, 15, 1.4], C2, Object.assign({}, haut, { saisines: [s("TB", "AV", 100, 30, 60, null)] }));
+    t("Saisine écartée du basculement en travers : son bras manquant ne change rien, insuffisant", q(r, "basculement", "BD").etat === "insuffisant");
+    r = mer([120, 20, 15, 1.4], C2, Object.assign({}, haut, { saisines: [s("TB", "AV", 100, 50, 30, null)] }));
+    t("Saisine retenue sans bras de levier : non déterminé", q(r, "basculement", "BD").etat === "non_determine");
+    r = mer([120, 20, 15, 1.4], colis(20, 1.5, 6, 3, 1.8), Object.assign({}, haut, { saisines: [s("TB", "AR", 100, 30, 30, null)] }));
+    t("Saisine écartée du basculement en long, sans bras : insuffisant", q(r, "basculement", "AV").etat === "insuffisant");
     var tr = M.calculerTrajet({ colis: C, etapes: [{ mode: "mer_ctu", zone: "C", mu: 0.3, saisines: quatre }] }); t("Colis embarqué sur son engin sans la seconde attache : signalé", tr.alertes.length === 1);
     r = M.calculerEtape(colis(20, 6, 2.4, 2.5, 1.2, { AV: 1, AR: 5, T: 1.2 }), { mode: "route", mu: 0.3, muSource: "banc", tourne: true, saisines: quatre });
     v("Colis tourné : son avant regarde la droite", 1, r.objet.b.TB, 0); v("Colis tourné : son arrière regarde la gauche", 5, r.objet.b.BD, 0);

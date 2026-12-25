@@ -35,6 +35,10 @@ var C = [
   ["rail : rupture demandée fausse", "isole ? 32 : 10", "isole ? 10 : 10"], ["rail : seuil de basculement faux", "(isole ? 0.7 : 0.6)", "(isole ? 0.7 : 0.7)"],
   ["fleuve et avion : source non exigée", "trim().length < 4", "trim().length < 0"], ["avion : valeur vers le haut non exigée", 'else if (e.mode === "air")', "else if (false)"],
   ["colis tourné ignoré", "etape.tourne)", "false)"], ["nombre illisible lu quand même", "if (!/^[-+]?(\\d+\\.?\\d*|\\.\\d+)$/.test(s)) return null;", "if (isNaN(parseFloat(s))) return null;"],
+  ["égalité exacte laissée à l'arrondi", "effort * (1 - 1e-9)", "effort"],
+  ["sangle par-dessus : bras pris au centre de gravité", "T * bras / 1.1", "T * o.b[D] / 1.1"],
+  ["bras manquant d'une saisine écartée, en travers", "if (s.alpha < 45 && s.beta > 45) {", "if (s.cT !== null && s.alpha < 45 && s.beta > 45) {"],
+  ["bras manquant d'une saisine écartée, en long", "if (s.alpha < 45 && s.beta < 45) {", "if (s.cL !== null && s.alpha < 45 && s.beta < 45) {"],
   ["bras de stabilité trop grand non signalé", "o.b", "o.b"], ["seconde attache non signalée", "if (surEngin.length && !engin", "if (false && !engin"]
 ];
 C.forEach(function (c) {

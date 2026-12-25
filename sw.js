@@ -22,7 +22,7 @@
 // reseau, et la chaine d'integration refuse ce cas.
 // =============================================================================
 
-var VERSION = "1.0.0";
+var VERSION = "1.0.1";
 var CACHE = "lahune-saisissage-" + VERSION;
 
 var FICHIERS = [

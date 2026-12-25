@@ -19,7 +19,7 @@
 (function (global) {
   "use strict";
 
-  var VERSION = "1.0.0";
+  var VERSION = "1.0.1";
   var G = 9.81;
 
   // --- outils -----------------------------------------------------------------
@@ -223,9 +223,11 @@
 
   // --- une verification -------------------------------------------------------------
 
+  // Egalite exacte : l'arrondi interne de la machine ne doit pas decider du resultat.
+  function atteint(capacite, effort) { return capacite >= effort * (1 - 1e-9); }
   function verif(r, o) {
     o.taux = o.effort > 0 ? o.capacite / o.effort : null;
-    if (!o.etat) o.etat = (o.effort <= 0 || o.capacite >= o.effort) ? "suffisant" : "insuffisant";
+    if (!o.etat) o.etat = (o.effort <= 0 || atteint(o.capacite, o.effort)) ? "suffisant" : "insuffisant";
     o.axe = o.sens === "HAUT" ? "haut" : enTravers(o.sens) ? "travers" : "long";
     (o.liste || r.verifs).push(o); delete o.liste;
     return o;
@@ -351,9 +353,9 @@
       var cap = o.b[D] * o.P, capI = cap, manque = [];
       S.forEach(function (s) {
         if (s.nature === "couvrante" || s.retient.indexOf(D) < 0) return;
-        if (s.cT === null) { if (s.beta < 90) manque.push(s.repere); return; }
-        capI += s.n * s.CSi * s.cT;
+        if (s.cT !== null) capI += s.n * s.CSi * s.cT;
         if (s.alpha < 45 && s.beta > 45) { noter(s, "à moins de 45 degrés et trop en long : écartée contre le basculement en travers (§ 7.3)"); return; }
+        if (s.cT === null) { if (s.beta < 90) manque.push(s.repere); return; }
         cap += 0.9 * s.n * s.CSa * s.cT;
       });
       var q = verif(r, { sens: D, nature: "basculement", effort: MT, capacite: cap, unite: "kN.m", ref: "annexe 13, § 7.3" });
@@ -365,8 +367,8 @@
       var cap = o.b[D] * Math.max(0, o.P - fzb * Fz), manque = [];
       S.forEach(function (s) {
         if (s.nature === "couvrante" || s.retient.indexOf(D) < 0) return;
-        if (s.cL === null) { if (s.beta > 0) manque.push(s.repere); return; }
         if (s.alpha < 45 && s.beta < 45) { noter(s, "à moins de 45 degrés et trop en travers : écartée contre le basculement en long, par symétrie avec le § 7.3"); return; }
+        if (s.cL === null) { if (s.beta > 0) manque.push(s.repere); return; }
         cap += s.n * s.CSi * s.cL;
       });
       var q = verif(r, { sens: D, nature: "basculement", effort: ML, capacite: cap, unite: "kN.m", ref: "annexe 13, appendice 3, § 1" });
@@ -428,21 +430,23 @@
       if (ch === null) return;
       var eff = o.P * ch * o.hG, cap = o.P * cz * o.b[D], ref = opt.ref + (opt.refStable || "");
       var q = { sens: D, nature: "basculement", effort: eff, capacite: cap, unite: "kN.m", ref: ref, liste: opt.liste };
-      if (cap >= eff) {
+      if (atteint(cap, eff)) {
         if (t && opt.lateral6 && o.P * 0.6 * o.hG > cap) q.motif = "stable à 0,5 g, pas à 0,6 g, valeur du guide européen s'il existe un risque de basculement";
         verif(r, q); return;
       }
       var C = S.filter(function (s) { return s.nature === "couvrante"; });
       if (t && C.length && opt.couvrantes) {
-        // equation 16 : le plus severe de 0,5 g avec la pretension et 0,6 g avec la moitie de la capacite
+        // la sangle appuie sur les deux aretes du colis : son moment depend de l'appui, pas de la place du centre de gravite
+        var bras = (o.b.BD + o.b.TB) / 2;
+        // equation 16, ecrite pour un colis centre : le plus severe de 0,5 g avec la pretension et 0,6 g avec la moitie de la capacite
         var pire = null;
         [[ch, "pretension"], [opt.lateral6 ? 0.6 : ch, "demi"]].forEach(function (k) {
           var T = 0; C.forEach(function (s) { T += s.n * 2 * sin(s.alpha) * (k[1] === "demi" ? 0.5 * s.F : s.pretension); });
-          var x = { eff: o.P * k[0] * o.hG, cap: cap + T * o.b[D] / 1.1 };
+          var x = { eff: o.P * k[0] * o.hG, cap: cap + T * bras / 1.1 };
           if (!pire || x.cap / x.eff < pire.cap / pire.eff) pire = x;
         });
         q.effort = pire.eff; q.capacite = pire.cap;
-        if (pire.cap >= pire.eff) { verif(r, q); return; }
+        if (atteint(pire.cap, pire.eff)) { verif(r, q); return; }
       }
       if (retenuPar(S, D)) {
         q.etat = "non_determine";
@@ -508,7 +512,7 @@
     ["AV", "AR", "BD", "TB"].forEach(function (D) {
       var t = enTravers(D), seuil = t ? (leger ? 0.7 : 0.5) : (isole ? 0.7 : 0.6);
       var q = { sens: D, nature: "basculement", effort: seuil, capacite: o.b[D] / o.hG, unite: "", ref: "UIC, vol. 1, § 5.7" };
-      if (q.capacite < seuil) {
+      if (!atteint(q.capacite, seuil)) {
         if (S.length) {
           q.etat = "non_determine";
           q.motif = "sous le seuil de l'UIC, le colis doit être assujetti contre le basculement ; le guide ne donne pas de formule pour le vérifier";
